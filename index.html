@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>أوتار الهواء</title>
+<meta name="description" content="Air strings by Tekno: draw strings in the air with both hands and play them with your fingertips, using your camera and hand tracking.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&family=Syne:wght@800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07131a;--ink:#eef6f4;--mut:#8fb0ad;--acc:#ffd166;--glass:rgba(7,19,26,.72);--line:rgba(238,246,244,.14)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none}
+#stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(120% 80% at 50% 30%,#123642 0%,#07131a 70%)}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}
+video.on{opacity:1}video.mir{transform:scaleX(-1)}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;direction:ltr;unicode-bidi:isolate}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#top{position:absolute;top:0;left:0;right:0;display:flex;gap:8px;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 10px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));pointer-events:none}
+#top>*{pointer-events:auto}
+#brand{display:flex;align-items:baseline;gap:6px;white-space:nowrap;font-weight:600;font-size:15px;background:var(--glass);border:1px solid var(--line);padding:6px 12px;border-radius:999px;backdrop-filter:blur(8px)}
+#brand b{font:800 16px/1 Syne,system-ui,sans-serif;color:var(--acc);direction:ltr}#brand small{color:var(--mut);font-weight:400;font-size:13px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tb{min-width:44px;height:44px;padding:0 12px;border-radius:14px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(8px);font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.tb svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tb[aria-pressed=true]{background:var(--acc);color:#1b1300;border-color:transparent}
+.tb .t{display:none}
+@media(min-width:720px){.tb .t{display:inline}}
+#panel{position:absolute;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 12px);max-width:520px;margin-inline:auto;background:var(--glass);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(10px);padding:10px 14px 8px;font-size:13px}
+#panel header{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#panel h2{margin:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:#5c6f6d;display:inline-block}
+.dot.live{background:#4be3a2;box-shadow:0 0 0 4px rgba(75,227,162,.18)}
+#stats{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:6px;color:var(--mut)}
+#stats b{color:var(--ink);font-weight:600}
+#meter{flex:1;min-width:80px;height:22px;display:flex;align-items:flex-end;gap:2px;direction:ltr}
+#meter i{flex:1;background:var(--acc);opacity:.85;border-radius:1px;min-height:1px}
+#log{list-style:none;margin:6px 0 0;padding:6px 0 0;border-top:1px solid var(--line);display:grid;gap:2px}
+#log li{display:grid;grid-template-columns:5.6em 2.6em 3em 1fr;gap:8px;color:var(--mut);direction:ltr;text-align:left}
+#log li b{color:var(--ink)}
+#log li.empty{display:block;text-align:right;direction:rtl}
+#panel.min #log,#panel.min #stats{display:none}
+#hint{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 66px);transform:translateX(-50%);background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:14px;max-width:calc(100% - 24px);text-align:center;transition:opacity .3s;pointer-events:none}
+#gate{position:absolute;inset:0;z-index:5;overflow-y:auto;display:flex;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px calc(env(safe-area-inset-bottom,0px) + 24px);background:radial-gradient(100% 60% at 50% 25%,#14404d 0%,#07131a 70%) #07131a}
+#gate .card{max-width:420px;margin:auto;text-align:center}
+#mark{font:800 clamp(56px,17vw,96px)/.9 Syne,system-ui,sans-serif;color:var(--acc);direction:ltr;margin:0 0 4px}
+#mark+.by{font-size:13px;color:var(--mut);margin:0 0 18px}
+footer.sig{margin-top:22px;color:var(--mut);font-size:13px}footer.sig b{font-family:Syne,system-ui,sans-serif;color:var(--ink)}
+#gate h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0 0 6px}
+#gate h1 span{display:block;font-size:.42em;color:var(--mut);font-weight:400;margin-top:8px}
+#gate p{color:#c7dbd8;margin:14px 0}
+#gate svg.harp{width:min(320px,80vw);height:auto;display:block;margin:0 auto 14px;direction:ltr}
+.cta{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.big{height:54px;border-radius:16px;font-size:17px;font-weight:600;background:var(--acc);color:#1b1300}
+.ghost{height:48px;border-radius:14px;background:transparent;border:1px solid var(--line);font-size:15px}
+#err{color:#ffb4a2;font-size:14px;min-height:1.5em}
+.steps{text-align:right;color:#c7dbd8;font-size:14px;margin:14px auto 0;padding-inline-start:1.2em;max-width:340px}
+.hide{display:none!important}
+@media(prefers-reduced-motion:reduce){video{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="vid" playsinline muted></video>
+  <canvas id="cv"></canvas>
+
+  <div id="top">
+    <div id="brand"><b>Tekno</b><small>أوتار الهواء</small></div>
+    <div class="tools">
+      <button class="tb hide" id="bMode" aria-pressed="false" title="Draw / Play"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg><span class="t" id="bModeT">رسم</span></button>
+      <button class="tb" id="bSnap" aria-pressed="true" title="Snap to notes"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span class="t">نوتات</span></button>
+      <button class="tb" id="bUndo" title="Remove last string"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg><span class="t">آخر وتر</span></button>
+      <button class="tb" id="bClear" title="Clear all"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span class="t">مسح الكل</span></button>
+      <button class="tb hide" id="bFlip" title="Switch camera"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><path d="M9 13a3 3 0 015-2l1 1M15 14a3 3 0 01-5 2l-1-1"/></svg><span class="t">قلب الكاميرا</span></button>
+    </div>
+  </div>
+
+  <div id="hint" class="hide"></div>
+
+  <section id="panel">
+    <header>
+      <h2><span class="dot" id="dot"></span>التتبع المباشر <span class="mono" style="color:var(--mut);font-weight:400">live</span></h2>
+      <span class="mono" style="color:var(--mut)"><span id="clock">00:00.0</span> · <span id="fps">0</span> fps</span>
+      <button class="tb" id="bMin" style="height:32px;min-width:32px;padding:0 8px" title="Collapse"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    </header>
+    <div id="stats">
+      <span>الأيدي <b class="mono" id="sH">0</b></span>
+      <span>النقاط <b class="mono" id="sP">0</b></span>
+      <span>الأوتار <b class="mono" id="sS">0</b></span>
+      <button class="tb" id="bDel" style="height:32px;padding:0 10px;font-size:13px" title="Switch tracker processor">المعالج <b class="mono" id="sD">-</b></button>
+      <div id="meter"></div>
+    </div>
+    <ul id="log"><li class="empty">لسه ما في عزف. ارسم وتر وعدّي إصبعك عليه.</li></ul>
+  </section>
+
+  <div id="gate">
+    <div class="card">
+      <div id="mark">TEKNO</div>
+      <p class="by mono">Tekno's lab · hand-tracking instrument</p>
+      <svg class="harp" viewBox="0 0 320 150" aria-hidden="true">
+        <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#ff7b9c"/></linearGradient></defs>
+        <g stroke-linecap="round">
+          <path d="M30 40 L290 60" stroke="url(#g1)" stroke-width="3"/>
+          <path d="M40 75 Q160 95 270 80" stroke="#7ee0c3" stroke-width="3" fill="none"/>
+          <path d="M60 112 L240 104" stroke="#8fb5ff" stroke-width="3"/>
+        </g>
+        <g fill="#eef6f4"><circle cx="30" cy="40" r="5"/><circle cx="290" cy="60" r="5"/><circle cx="40" cy="75" r="5"/><circle cx="270" cy="80" r="5"/><circle cx="60" cy="112" r="5"/><circle cx="240" cy="104" r="5"/></g>
+        <g font-family="JetBrains Mono,monospace" font-size="12" fill="#c7dbd8"><text x="22" y="30">A3</text><text x="32" y="98">C4</text><text x="52" y="134">G4</text></g>
+      </svg>
+      <h1>أوتار الهواء<span class="mono">Air strings · play with your hands</span></h1>
+      <p>الكاميرا بتقرأ يدينك. اقرص بالإبهام والسبابة في اليدين الاتنين، مدّ الخط بيناتهم بالطول الدايرو، وفكّ يثبت وتر. عدّي إصبعك عليه بيعزف، وكل ما يقصر الوتر النغمة تعلى.</p>
+      <div class="cta">
+        <button class="big" id="bStart">شغّل الكاميرا · Start camera</button>
+        <button class="ghost" id="bDemo">جرّب باللمس بدون كاميرا · Touch demo</button>
+      </div>
+      <div id="err" role="status"></div>
+      <ol class="steps">
+        <li>اقرص بالإبهام والسبابة في اليدين الاتنين مع بعض.</li>
+        <li>بعّد أو قرّب يدينك لحدي الطول الدايرو، وفكّ أي يد عشان يثبت الوتر.</li>
+        <li>مرّر أي إصبع عبر الوتر عشان تعزف.</li>
+      </ol>
+      <footer class="sig">صنعها <b>Tekno</b> · made by Tekno</footer>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), vid = $('vid');
+const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const COLORS = ['#ffd166','#7ee0c3','#8fb5ff','#ff9fb2','#c3a6ff','#ffb86b','#9be37a','#6fd3ff'];
+const TIPS = [4,8,12,16,20];
+const HAND_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+
+let W = 0, H = 0, DPR = 1;
+let strings = [];          // {ax,ay,bx,by (0..1), f, note, cents, color, id, amp, phase, born}
+let nextId = 1;
+let snap = true;
+let draft = null;          // {a:{x,y}, b:{x,y}, drawKey, anchorKey}
+let plucks = [];           // recent log
+let audio = null, master = null;
+let mode = 'idle';         // idle | cam | demo
+let demoTool = 'draw';
+let facing = 'user', stream = null, landmarker = null, files = null, visionMod = null;
+const IS_MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
+let delegate = IS_MOBILE ? 'CPU' : 'GPU';
+let procFrames = 0, everSeen = false, detErrs = 0, switching = false, lastSeenT = 0, noHandHintT = 0;
+let t0 = performance.now(), lastVideoTime = -1;
+let fpsN = 0, fpsT = performance.now(), fps = 0;
+let hands = [];            // [{key, pts:[{x,y}], pinch, pinchPt}]
+const prevTips = new Map(); // key -> [{x,y}]
+const pinchState = new Map(); // key -> bool
+const meterVals = new Array(28).fill(0);
+
+/* ---------- pure helpers (also used by tests) ---------- */
+function freqToNote(f){
+  const n = 12*Math.log2(f/440) + 69;
+  const r = Math.round(n);
+  return {name: NOTES[((r%12)+12)%12] + (Math.floor(r/12)-1), midi:r, cents:Math.round((n-r)*100)};
+}
+function midiToFreq(m){ return 440*2**((m-69)/12); }
+function lengthToFreq(lenPx, refPx, doSnap){
+  // a string as long as the short side of the screen plays A3 (220 Hz); half as long is an octave up
+  let f = 220 * refPx / Math.max(lenPx, 1);
+  f = Math.min(1760, Math.max(82.41, f));
+  if (doSnap) f = midiToFreq(freqToNote(f).midi);
+  return f;
+}
+function side(ax,ay,bx,by,px,py){ return (bx-ax)*(py-ay)-(by-ay)*(px-ax); }
+function crosses(ax,ay,bx,by,p0,p1){
+  // did the move p0->p1 cross segment a-b?
+  const s0 = side(ax,ay,bx,by,p0.x,p0.y), s1 = side(ax,ay,bx,by,p1.x,p1.y);
+  if (s0 === 0 && s1 === 0) return false;
+  if ((s0 > 0) === (s1 > 0) && s0 !== 0 && s1 !== 0) return false;
+  const d0 = side(p0.x,p0.y,p1.x,p1.y,ax,ay), d1 = side(p0.x,p0.y,p1.x,p1.y,bx,by);
+  return (d0 > 0) !== (d1 > 0) || d0 === 0 || d1 === 0;
+}
+function distToSeg(ax,ay,bx,by,px,py){
+  const dx=bx-ax, dy=by-ay, L=dx*dx+dy*dy || 1;
+  let t=((px-ax)*dx+(py-ay)*dy)/L; t=Math.max(0,Math.min(1,t));
+  return {d:Math.hypot(px-(ax+t*dx), py-(ay+t*dy)), t};
+}
+function ksBuffer(actx, f, opt){
+  // Karplus–Strong plucked string
+  const sr = actx.sampleRate, dur = opt.dur || 2.2, len = Math.floor(sr*dur);
+  const buf = actx.createBuffer(1, len, sr), out = buf.getChannelData(0);
+  const N = Math.max(2, Math.round(sr/f));
+  const ring = new Float32Array(N);
+  const bright = opt.bright ?? 0.5;
+  let lp = 0;
+  for (let i=0;i<N;i++){ const r = Math.random()*2-1; lp = lp + bright*(r-lp); ring[i] = lp; }
+  const decay = opt.decay ?? 0.996;
+  let idx = 0;
+  for (let i=0;i<len;i++){
+    const a = ring[idx], b = ring[(idx+1)%N];
+    const v = decay*0.5*(a+b);
+    out[i] = a;
+    ring[idx] = v;
+    idx = (idx+1)%N;
+  }
+  // gentle fade at the tail
+  const fade = Math.floor(sr*0.15);
+  for (let i=0;i<fade;i++) out[len-1-i] *= i/fade;
+  return buf;
+}
+
+
+/* ---------- layout ---------- */
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+const ro = new ResizeObserver(resize); ro.observe(cv); resize();
+
+/* ---------- audio ---------- */
+function ensureAudio(){
+  if (!audio){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audio = new AC();
+    const comp = audio.createDynamicsCompressor();
+    master = audio.createGain(); master.gain.value = 0.9;
+    master.connect(comp); comp.connect(audio.destination);
+  }
+  if (audio.state === 'suspended') audio.resume().catch(()=>{});
+  return audio;
+}
+function playString(s, vel, xNorm){
+  const a = ensureAudio(); if (!a) return;
+  const src = a.createBufferSource();
+  src.buffer = ksBuffer(a, s.f, {bright:s.bright, decay:s.decay});
+  const g = a.createGain(); g.gain.value = 0.25 + 0.6*vel;
+  let node = g;
+  if (a.createStereoPanner){ const p = a.createStereoPanner(); p.pan.value = Math.max(-1,Math.min(1,(xNorm-0.5)*1.4)); g.connect(p); node = p; }
+  src.connect(g); node.connect(master);
+  src.start();
+}
+
+/* ---------- strings ---------- */
+function addString(a, b){
+  const len = Math.hypot(b.x-a.x, b.y-a.y);
+  if (len < 50) return false;
+  const ref = Math.min(W,H);
+  const f = lengthToFreq(len, ref, snap);
+  const n = freqToNote(f);
+  const k = strings.length;
+  strings.push({id:nextId++, ax:a.x/W, ay:a.y/H, bx:b.x/W, by:b.y/H, f, note:n.name, color:COLORS[k%COLORS.length],
+    // each new string gets its own colour of sound: brightness and sustain vary a little
+    bright: 0.35 + ((k*0.37)%0.6), decay: 0.993 + ((k*0.0013)%0.005),
+    amp:0, phase:0, touch:0, last:0, born:performance.now()});
+  updateStats();
+  hint(`وتر ${strings.length}: ${n.name} · ${f.toFixed(2)} Hz`, 1600);
+  return true;
+}
+function pluck(s, vel, x, y, dir){
+  const now = performance.now();
+  if (now - s.last < 110) return;
+  s.last = now;
+  s.amp = Math.min(22, 8 + vel*16) * Math.min(1, 0.35 + segLen(s)/400);
+  s.phase = 0;
+  playString(s, vel, x/W);
+  const idx = strings.indexOf(s)+1;
+  plucks.unshift({t:now-t0, dir, idx, note:s.note, f:s.f});
+  plucks = plucks.slice(0,4);
+  renderLog();
+  for (let i=0;i<4;i++) meterVals.push(0.4+vel*0.6*Math.random());
+}
+function segLen(s){ return Math.hypot((s.bx-s.ax)*W,(s.by-s.ay)*H); }
+
+/* ---------- interaction core: called with tracked points (screen px) ---------- */
+function handleFrame(list, opts){
+  // with the camera a string needs both hands pinching; the touch demo has only one finger
+  const two = opts?.two ?? (mode !== 'demo');
+  // list: [{key, tips:[{x,y}], pinch:bool, pinchPt:{x,y}}]
+  const keys = new Set(list.map(h=>h.key));
+  for (const k of [...prevTips.keys()]) if (!keys.has(k)) prevTips.delete(k);
+
+  // drafting
+  for (const h of list){
+    const was = pinchState.get(h.key) || false;
+    pinchState.set(h.key, h.pinch);
+    if (!two && h.pinch && !was && !draft) draft = {a:{...h.pinchPt}, b:{...h.pinchPt}, drawKey:h.key, anchorKey:null};
+  }
+  if (two && !draft){
+    const pin = list.filter(h=>h.pinch);
+    if (pin.length >= 2) draft = {a:{...pin[0].pinchPt}, b:{...pin[1].pinchPt}, drawKey:pin[1].key, anchorKey:pin[0].key};
+  }
+  if (draft){
+    const dh = list.find(h=>h.key===draft.drawKey);
+    const ah = draft.anchorKey ? list.find(h=>h.key===draft.anchorKey) : null;
+    if (dh && dh.pinch) draft.b = {...dh.pinchPt};
+    if (ah && ah.pinch) draft.a = {...ah.pinchPt};
+    const drawReleased = !dh || !dh.pinch;
+    const anchorReleased = draft.anchorKey && (!ah || !ah.pinch);
+    if (drawReleased || anchorReleased){
+      addString(draft.a, draft.b);
+      draft = null;
+    }
+  }
+  for (const k of [...pinchState.keys()]) if (!keys.has(k)) pinchState.delete(k);
+
+  // plucking and touching
+  const busy = draft ? new Set([draft.drawKey, draft.anchorKey]) : new Set();
+  for (const h of list){
+    const prev = prevTips.get(h.key);
+    if (prev && !busy.has(h.key) && !h.pinch){
+      h.tips.forEach((p, i) => {
+        const q = prev[i]; if (!q) return;
+        const speed = Math.hypot(p.x-q.x, p.y-q.y);
+        if (speed > Math.max(W,H)*0.35) return; // tracking jump, ignore
+        for (const s of strings){
+          if (performance.now() - (s.born||0) < 250) continue;
+          const ax=s.ax*W, ay=s.ay*H, bx=s.bx*W, by=s.by*H;
+          if (crosses(ax,ay,bx,by,q,p)){
+            pluck(s, Math.min(1, speed/40), p.x, p.y, side(ax,ay,bx,by,p.x,p.y) > 0 ? 'down' : 'up');
+          } else {
+            const {d} = distToSeg(ax,ay,bx,by,p.x,p.y);
+            if (d < 16) s.touch = Math.max(s.touch, 1 - d/16); // the string bends a little under the finger
+          }
+        }
+      });
+    }
+    prevTips.set(h.key, h.tips.map(p=>({...p})));
+  }
+}
+
+/* ---------- drawing ---------- */
+function drawString(s, dt){
+  const ax=s.ax*W, ay=s.ay*H, bx=s.bx*W, by=s.by*H;
+  const dx=bx-ax, dy=by-ay, L=Math.hypot(dx,dy)||1, nx=-dy/L, ny=dx/L;
+  s.phase += dt * (6 + s.f/40);
+  s.amp *= Math.pow(0.04, dt);      // settles in about a second
+  s.touch *= Math.pow(0.002, dt);
+  const off = s.amp*Math.sin(s.phase) + s.touch*7*Math.sin(s.phase*0.7);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.shadowColor = s.color; ctx.shadowBlur = 10 + Math.min(18, Math.abs(s.amp));
+  ctx.strokeStyle = s.color; ctx.lineWidth = 3;
+  ctx.beginPath();
+  const SEG = 28;
+  for (let i=0;i<=SEG;i++){
+    const t=i/SEG, w=Math.sin(Math.PI*t)*off;
+    const x=ax+dx*t+nx*w, y=ay+dy*t+ny*w;
+    i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#eef6f4';
+  for (const [x,y] of [[ax,ay],[bx,by]]){ ctx.beginPath(); ctx.arc(x,y,5,0,7); ctx.fill(); }
+  // label at the left-most end
+  const lx = ax<bx?ax:bx, ly = ax<bx?ay:by;
+  const label = `${s.note}  ${s.f.toFixed(1)} Hz`;
+  ctx.font = '600 13px "JetBrains Mono",monospace';
+  const tw = ctx.measureText(label).width;
+  let tx = lx - tw - 12, ty = ly - 10;
+  if (tx < 8) { tx = lx + 10; ty = ly - 14; }
+  if (ty < 70) ty = ly + 22;
+  ctx.fillStyle = 'rgba(7,19,26,.7)';
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx-6,ty-14,tw+12,20,6) : ctx.rect(tx-6,ty-14,tw+12,20); ctx.fill();
+  ctx.fillStyle = s.color; ctx.fillText(label, tx, ty);
+  ctx.restore();
+}
+function drawHands(){
+  for (const h of hands){
+    ctx.strokeStyle = 'rgba(255,90,90,.9)'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const [i,j] of HAND_LINKS){ ctx.moveTo(h.pts[i].x,h.pts[i].y); ctx.lineTo(h.pts[j].x,h.pts[j].y); }
+    ctx.stroke();
+    ctx.fillStyle = '#6dfc8a';
+    for (const p of h.pts){ ctx.beginPath(); ctx.arc(p.x,p.y,3.5,0,7); ctx.fill(); }
+    if (h.pinch){
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(h.pinchPt.x,h.pinchPt.y,12,0,7); ctx.stroke();
+    }
+  }
+}
+function drawDraft(){
+  if (!draft) return;
+  const {a,b} = draft;
+  const len = Math.hypot(b.x-a.x,b.y-a.y);
+  const f = lengthToFreq(len, Math.min(W,H), snap), n = freqToNote(f);
+  ctx.save();
+  ctx.setLineDash([8,8]); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = '600 14px "JetBrains Mono",monospace'; ctx.fillStyle = len<50 ? '#ffb4a2' : '#fff';
+  ctx.fillText(len<50 ? 'too short' : `${n.name} ${f.toFixed(1)} Hz`, (a.x+b.x)/2+8, (a.y+b.y)/2-10);
+  ctx.restore();
+}
+
+let lastT = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now-lastT)/1000); lastT = now;
+  if (mode === 'cam') trackFrame(now);
+  ctx.clearRect(0,0,W,H);
+  for (const s of strings) drawString(s, dt);
+  drawDraft();
+  drawHands();
+  if (demoPointer && mode==='demo'){ ctx.fillStyle='rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(demoPointer.x,demoPointer.y,9,0,7); ctx.fill(); }
+  // stats
+  fpsN++; if (now - fpsT > 500){ fps = fpsN*1000/(now-fpsT); fpsN=0; fpsT=now; $('fps').textContent = fps.toFixed(1); updateStats(); }
+  const el = (now - t0)/1000;
+  $('clock').textContent = `${String(Math.floor(el/60)).padStart(2,'0')}:${(el%60).toFixed(1).padStart(4,'0')}`;
+  meterVals.push(meterVals[meterVals.length-1]*0.85); while (meterVals.length>28) meterVals.shift();
+  if (fpsN % 2 === 0) $('meter').innerHTML = meterVals.map(v=>`<i style="height:${Math.round(4+v*96)}%"></i>`).join('');
+  requestAnimationFrame(frame);
+}
+
+/* ---------- camera + tracking ---------- */
+function mapPt(lm){
+  const vw = vid.videoWidth || 1, vh = vid.videoHeight || 1;
+  const sc = Math.max(W/vw, H/vh), dx = (W - vw*sc)/2, dy = (H - vh*sc)/2;
+  const x = facing === 'user' ? 1 - lm.x : lm.x;
+  return {x: dx + x*vw*sc, y: dy + lm.y*vh*sc};
+}
+function trackFrame(now){
+  if (!landmarker || switching || vid.readyState < 2 || !vid.videoWidth || vid.currentTime === lastVideoTime) return;
+  lastVideoTime = vid.currentTime;
+  let res;
+  try { res = landmarker.detectForVideo(vid, now); }
+  catch(e){ detErrs++; console.error(e); if (detErrs > 5 && delegate === 'GPU') switchDelegate('CPU', true); return; }
+  procFrames++;
+  if ((res.landmarks || []).length){ everSeen = true; lastSeenT = now; }
+  // some phone GPUs run the model but never find a hand: fall back to the CPU once
+  if (!everSeen && delegate === 'GPU' && procFrames > 90) { switchDelegate('CPU', true); return; }
+  if (now - lastSeenT > 6000 && now - noHandHintT > 9000 && procFrames > 60){ noHandHintT = now; hint('ما شايف يد. ورّي الكاميرا كف يدك كامل، ونوّر المكان شوية', 3500); }
+  const out = [];
+  (res.landmarks || []).forEach((lms, i) => {
+    const pts = lms.map(mapPt);
+    const lab = res.handedness?.[i]?.[0]?.categoryName || res.handednesses?.[i]?.[0]?.categoryName || 'H';
+    let key = lab; if (out.some(o=>o.key===key)) key = lab + i;
+    const size = Math.hypot(pts[0].x-pts[9].x, pts[0].y-pts[9].y) || 1;
+    const pd = Math.hypot(pts[4].x-pts[8].x, pts[4].y-pts[8].y) / size;
+    const was = pinchState.get(key) || false;
+    const pinch = was ? pd < 0.5 : pd < 0.3;      // hysteresis so the pinch doesn't flicker
+    out.push({key, pts, tips: TIPS.map(t=>pts[t]), pinch, pinchPt:{x:(pts[4].x+pts[8].x)/2, y:(pts[4].y+pts[8].y)/2}});
+  });
+  hands = out;
+  handleFrame(out);
+  $('dot').classList.toggle('live', true);
+}
+const MP_BASE = new URL('./mp/', location.href).href;
+let modelBuf = null;
+async function createLandmarker(d){
+  if (!visionMod) visionMod = await import(MP_BASE + 'vision_bundle.js');
+  if (!files) files = await visionMod.FilesetResolver.forVisionTasks(MP_BASE + 'wasm');
+  if (!modelBuf){
+    const r = await fetch(MP_BASE + 'hand_landmarker.bin');
+    if (!r.ok) throw new Error('model ' + r.status);
+    modelBuf = new Uint8Array(await r.arrayBuffer());
+  }
+  return visionMod.HandLandmarker.createFromOptions(files, {baseOptions:{modelAssetBuffer: modelBuf, delegate:d}, runningMode:'VIDEO', numHands:2, minHandDetectionConfidence:0.4, minHandPresenceConfidence:0.4, minTrackingConfidence:0.4});
+}
+async function loadModel(){
+  if (landmarker) return landmarker;
+  hint('بحمّل نموذج قراءة اليد… · loading hand model', 8000);
+  try { landmarker = await createLandmarker(delegate); }
+  catch(e){ console.error(e); if (delegate === 'GPU'){ delegate = 'CPU'; landmarker = await createLandmarker('CPU'); } else throw e; }
+  $('sD').textContent = delegate;
+  hint('جاهز. اقرص باليدين الاتنين ومدّ الوتر بيناتهم', 4000);
+  return landmarker;
+}
+async function switchDelegate(d, auto){
+  if (switching || !files) return;
+  switching = true;
+  hint(auto ? 'ببدّل طريقة قراءة اليد لـ' + d + '…' : 'ببدّل المعالج لـ' + d + '…', 3000);
+  try {
+    const next = await createLandmarker(d);
+    try { landmarker?.close(); } catch(_){}
+    landmarker = next; delegate = d; procFrames = 0; everSeen = false; detErrs = 0; lastVideoTime = -1;
+    $('sD').textContent = d;
+  } catch(e){ console.error(e); hint('ما قدرت أبدّل المعالج: ' + (e.message||e), 4000); }
+  switching = false;
+}
+async function openCamera(){
+  if (stream) stream.getTracks().forEach(t=>t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:facing, width:{ideal:IS_MOBILE?640:1280}, height:{ideal:IS_MOBILE?480:720}}, audio:false});
+  vid.srcObject = stream;
+  await vid.play();
+  vid.classList.add('on');
+  vid.classList.toggle('mir', facing === 'user');
+  lastVideoTime = -1;
+}
+async function startCamera(){
+  ensureAudio();
+  setErr('');
+  if (!navigator.mediaDevices?.getUserMedia){ setErr('المتصفح دا ما بيدعم الكاميرا. افتح الرابط في Chrome، أو جرّب وضع اللمس.'); return; }
+  $('bStart').disabled = true;
+  try {
+    await openCamera();
+    mode = 'cam';
+    $('gate').classList.add('hide'); $('bFlip').classList.remove('hide'); $('bMode').classList.add('hide');
+    hint('اقرص بالإبهام والسبابة في اليدين الاتنين عشان تعمل وتر', 4000);
+    await loadModel().catch(e => { hint('ما قدرت أحمّل نموذج قراءة اليد (' + (e.message||e) + '). حدّث الصفحة وجرّب تاني.', 8000); console.error(e); });
+  } catch(e){
+    $('bStart').disabled = false;
+    const n = e && e.name;
+    if (n === 'NotAllowedError') setErr('الكاميرا ما اتفتحت. اسمح للمتصفح يستخدم الكاميرا من القفل جنب العنوان، واضغط الزر تاني.');
+    else if (n === 'NotFoundError' || n === 'OverconstrainedError') setErr('ما لقيت كاميرا في الجهاز دا. جرّب وضع اللمس.');
+    else setErr('حصلت مشكلة في فتح الكاميرا: ' + (n || 'error') + '. جرّب وضع اللمس.');
+  }
+}
+async function flip(){
+  facing = facing === 'user' ? 'environment' : 'user';
+  try { await openCamera(); prevTips.clear(); pinchState.clear(); draft = null; }
+  catch(e){ facing = facing === 'user' ? 'environment' : 'user'; hint('ما قدرت أبدّل الكاميرا', 2500); try{ await openCamera(); }catch(_){} }
+}
+
+/* ---------- demo / touch mode ---------- */
+let demoPointer = null, demoDown = false;
+function startDemo(){
+  ensureAudio();
+  mode = 'demo';
+  $('gate').classList.add('hide'); $('bMode').classList.remove('hide'); $('bFlip').classList.add('hide');
+  setTool('draw');
+  if (!strings.length){
+    const m = Math.min(W,H);
+    addString({x:W*0.5-m*0.42, y:H*0.30}, {x:W*0.5+m*0.42, y:H*0.33});
+    addString({x:W*0.5-m*0.30, y:H*0.44}, {x:W*0.5+m*0.30, y:H*0.46});
+  }
+  hint('اسحب عشان ترسم وتر، أو بدّل لـ"عزف" وامسح فوق الأوتار', 4000);
+}
+function setTool(t){
+  demoTool = t;
+  $('bMode').setAttribute('aria-pressed', t === 'play');
+  $('bModeT').textContent = t === 'play' ? 'عزف' : 'رسم';
+}
+function demoList(){
+  if (!demoPointer) return [];
+  const pinch = demoTool === 'draw' && demoDown;
+  return [{key:'touch', tips:[{...demoPointer}], pinch, pinchPt:{...demoPointer}}];
+}
+cv.addEventListener('pointerdown', e => {
+  if (mode !== 'demo') return;
+  ensureAudio();
+  cv.setPointerCapture(e.pointerId);
+  demoPointer = {x:e.offsetX, y:e.offsetY};
+  if (demoTool === 'play') handleFrame([]); // reset previous tip
+  demoDown = true; handleFrame(demoList());
+});
+cv.addEventListener('pointermove', e => {
+  if (mode !== 'demo') return;
+  demoPointer = {x:e.offsetX, y:e.offsetY};
+  // a mouse can play by hovering; touch plays while dragging in play mode
+  if (demoDown || e.pointerType === 'mouse') handleFrame(demoList());
+});
+const up = e => { if (mode !== 'demo') return; demoDown = false; handleFrame(demoList()); if (e.pointerType !== 'mouse') { demoPointer = null; handleFrame([]); } };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+
+/* ---------- UI ---------- */
+let hintTimer = 0;
+function hint(text, ms){
+  const h = $('hint'); h.textContent = text; h.classList.remove('hide'); h.style.opacity = 1;
+  clearTimeout(hintTimer); hintTimer = setTimeout(()=>{ h.style.opacity = 0; }, ms||2000);
+}
+function setErr(t){ $('err').textContent = t; }
+function updateStats(){
+  $('sH').textContent = String(mode==='demo' ? (demoPointer?1:0) : hands.length).padStart(2,'0');
+  $('sP').textContent = String(mode==='demo' ? (demoPointer?1:0) : hands.length*21).padStart(2,'0');
+  $('sS').textContent = String(strings.length).padStart(2,'0');
+}
+function fmtT(ms){ const s = ms/1000; return `${String(Math.floor(s/60)).padStart(2,'0')}:${(s%60).toFixed(3).padStart(6,'0')}`; }
+function renderLog(){
+  const ul = $('log'); ul.textContent = '';
+  if (!plucks.length){ const li = document.createElement('li'); li.className='empty'; li.textContent = 'لسه ما في عزف. ارسم وتر وعدّي إصبعك عليه.'; ul.append(li); return; }
+  for (const p of plucks){
+    const li = document.createElement('li');
+    const cells = [fmtT(p.t), '#'+String(p.idx).padStart(2,'0'), p.note, p.f.toFixed(2)+' Hz  '+(p.dir==='up'?'↑':'↓')];
+    cells.forEach((c,i)=>{ const el = document.createElement(i===2?'b':'span'); el.textContent = c; li.append(el); });
+    ul.append(li);
+  }
+}
+$('bStart').addEventListener('click', startCamera);
+$('bDemo').addEventListener('click', startDemo);
+$('bFlip').addEventListener('click', flip);
+$('bMode').addEventListener('click', () => setTool(demoTool === 'draw' ? 'play' : 'draw'));
+$('bSnap').addEventListener('click', () => { snap = !snap; $('bSnap').setAttribute('aria-pressed', snap); hint(snap ? 'الأوتار الجديدة بتتظبط على أقرب نوتة' : 'الأوتار الجديدة بنغمة حرة حسب الطول', 2000); });
+$('bUndo').addEventListener('click', () => { if (strings.pop()) { updateStats(); hint('اتشال آخر وتر', 1200); } });
+$('bClear').addEventListener('click', () => { strings = []; draft = null; plucks = []; renderLog(); updateStats(); hint('اتمسحت كل الأوتار', 1200); });
+$('bMin').addEventListener('click', () => $('panel').classList.toggle('min'));
+$('bDel').addEventListener('click', () => { if (mode === 'cam' && landmarker) switchDelegate(delegate === 'GPU' ? 'CPU' : 'GPU', false); });
+
+
+/* if the camera is already allowed (e.g. after the permission reload), open it straight away */
+navigator.permissions?.query({name:'camera'}).then(p => { if (p.state === 'granted') startCamera(); }).catch(()=>{});
+
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
